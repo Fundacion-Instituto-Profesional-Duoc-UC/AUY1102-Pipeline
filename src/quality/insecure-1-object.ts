@@ -1,5 +1,5 @@
 import express, { Request, Response } from 'express';
-import { escapeHtml } from './insecure-2-object';
+import escapeHtml from 'escape-html';
 
 export const app = express();
 

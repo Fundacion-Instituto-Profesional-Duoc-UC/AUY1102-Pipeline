@@ -1,29 +1,24 @@
-const express = require('express');
-const bodyParser = require('body-parser');
-const pug = require('pug');
+import express, { Request, Response } from 'express';
+import { escapeHtml } from './insecure-2-object';
 
-const app = express();
+export const app = express();
 
-app.use(bodyParser.urlencoded({ extended: true }));
+// No revelar el framework en las cabeceras
+app.disable('x-powered-by');
+app.use(express.urlencoded({ extended: false }));
 
-const template = `
-doctype
-html
-head
-  title= 'Hello world'
-body
-  form(action='/' method='post')
-    input#username.form-control(type='text' name='username' value=username)
-    button.btn.btn-primary(type='submit') Submit
-  p Hello #{username}`;
-const fn = pug.compile(template);
+export function greet(req: Request, res: Response): void {
+  const username = String(req.body?.username ?? '');
+  // La salida se escapa: <script> se muestra como texto, no se ejecuta
+  res.send(
+    `<!doctype html><html><body><p>Hello ${escapeHtml(username)}</p></body></html>`
+  );
+}
 
-app.post('/', (req, res) => {
-  const input = String(req.body.username ?? '');
-  const html = fn({ username: input });
-  res.send(html);
-});
+app.post('/', greet);
 
-app.listen(3000, () => {
-  console.log('Server is running on port 3000');
-});
+if (require.main === module) {
+  app.listen(3000, () => {
+    console.log('Server is running on port 3000');
+  });
+}

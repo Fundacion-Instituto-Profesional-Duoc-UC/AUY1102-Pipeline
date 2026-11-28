@@ -1,32 +1,83 @@
-const username = "admin'; DROP TABLE Users; --";
-const queryString = `SELECT * FROM Users WHERE username='${username}'`;
+import { randomBytes, scryptSync, timingSafeEqual } from 'crypto';
 
-// XSS
+interface Db {
+  query(sql: string, params: unknown[]): Promise<unknown[]>;
+}
 
-const userInput = '<script>alert("XSS");</script>';
-const html = `<div>${userInput}</div>`;
+// SQL Injection: consulta parametrizada, el dato nunca se concatena al SQL
+export function findUserByName(db: Db, username: string): Promise<unknown[]> {
+  return db.query('SELECT * FROM Users WHERE username = ?', [username]);
+}
 
-// CSRF
+// XSS: se escapa todo lo que viene del usuario antes de insertarlo en HTML
+export function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
-app.post('/change-password', (req, res) => {
-  const newPassword = req.body.newPassword;
-  // Cambiar la contraseña sin verificar el token CSRF
-});
+export function renderUserInput(userInput: string): string {
+  return `<div>${escapeHtml(userInput)}</div>`;
+}
 
-// Deserialización
+// CSRF: token aleatorio por sesión, comparado en tiempo constante
+export function createCsrfToken(): string {
+  return randomBytes(32).toString('hex');
+}
 
-const data = JSON.parse(req.body);
+export function isValidCsrfToken(expected: string, received: string): boolean {
+  const a = Buffer.from(expected);
+  const b = Buffer.from(received);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
-// Credenciales
+interface ChangePasswordRequest {
+  body: { newPassword?: string; csrfToken?: string };
+  session: { csrfToken: string };
+}
 
-const dbPassword = 'password123';
-// const apiSecretKey = 'supersecretkey123'; // No usar en producción
-const config = {
-  dbUsername: 'admin',
-  dbPassword: 'password123',
-  apiKey: 'abc123',
+export function canChangePassword(req: ChangePasswordRequest): boolean {
+  const { newPassword, csrfToken } = req.body;
+  return (
+    typeof newPassword === 'string' &&
+    newPassword.length >= 12 &&
+    typeof csrfToken === 'string' &&
+    isValidCsrfToken(req.session.csrfToken, csrfToken)
+  );
+}
+
+// Deserialización: se valida el formato y se controla el error
+export function parseJsonBody(raw: string): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+// Credenciales: nunca en el código, siempre desde variables de entorno
+export const config = {
+  dbUsername: process.env.DB_USERNAME,
+  dbPassword: process.env.DB_PASSWORD,
+  apiKey: process.env.API_KEY,
 };
 
-const hashedPassword = hash('password123');
+// Contraseñas: hash con sal (scrypt), no texto plano
+export function hashPassword(password: string): string {
+  const salt = randomBytes(16).toString('hex');
+  const hash = scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
 
-console.log('Error: La contraseña no es válida');
+export function verifyPassword(password: string, stored: string): boolean {
+  const [salt, hash] = stored.split(':');
+  const candidate = scryptSync(password, salt, 64);
+  return timingSafeEqual(candidate, Buffer.from(hash, 'hex'));
+}

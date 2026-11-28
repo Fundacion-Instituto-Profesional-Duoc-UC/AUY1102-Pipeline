@@ -183,15 +183,15 @@ jobs:
 
       - name: Bloquear si hay alertas de severidad alta o crítica (CVSS >= 7.0)
         run: |
-          FILE=sarif-results/javascript-typescript.sarif
-          COUNT=$(jq '
-            [ .runs[] as $run
+          ls -R sarif-results
+          COUNT=$(jq -s '
+            [ .[] | .runs[] as $run
               | ([($run.tool.driver.rules // [])[], (($run.tool.extensions // [])[].rules // [])[]]) as $rules
               | ($run.results // [])[]
               | . as $r
               | ($rules | map(select(.id == $r.ruleId)) | first | .properties["security-severity"] // empty | tonumber)
               | select(. >= 7.0)
-            ] | length' "$FILE")
+            ] | length' sarif-results/*.sarif)
           echo "Alertas CodeQL altas/críticas: $COUNT"
           if [ "$COUNT" -gt 0 ]; then
             echo "::error::CodeQL encontró $COUNT alerta(s) de severidad alta o crítica"

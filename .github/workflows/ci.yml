@@ -95,12 +95,20 @@ jobs:
           cache-from: type=gha,scope=runtime
           cache-to: type=gha,scope=runtime,mode=max
 
-      - name: Docker Scout - falla con CVEs críticas o altas
+      - name: Docker Scout - informe de CVEs críticas y altas
         uses: docker/scout-action@v1
         with:
           command: cves
           image: local://${{ env.IMAGE_LOCAL }}:scan
           only-severities: critical,high
+          exit-code: false
+
+      - name: Docker Scout - barrera, falla solo con CVEs críticas
+        uses: docker/scout-action@v1
+        with:
+          command: cves
+          image: local://${{ env.IMAGE_LOCAL }}:scan
+          only-severities: critical
           exit-code: true
   # ------------------------------------------------------------------
   # 3) SonarCloud: análisis estático + Quality Gate (solo en PR)

@@ -11,3 +11,4 @@ img
 credentials.yml
 *.log
 .DS_Store
+*.pptx
